@@ -11,11 +11,12 @@ BASE = 'https://crayonsmilegames.github.io'
 EMAIL = 'crayonsmile.games@gmail.com'
 PLAY = 'https://play.google.com/store/apps/details?id=com.crayonsmile.somikidsworld&pcampaignid=web_share'
 LAUNCH_UPDATE = '2026-11-18'
+KIDS_WORLD_UPDATE = '2026-12-18'
 PRODUCTS = [
     dict(slug='somi-kids-world', color='peach', upcoming=False,
          name=['소미 키즈월드', 'Somi Kids World'], category=['이야기와 놀이', 'Stories & play'],
          headline=['호기심이 자라는, 우리 아이 첫 놀이터.', 'A little world of big discoveries.'],
-         desc=['한글과 영어, 동화책, 색칠과 퍼즐까지. 좋아하는 놀이를 고르며 나만의 배움을 발견해요.', 'Korean and English, storybooks, coloring and puzzles. Follow your child’s curiosity into a world of playful learning.'],
+         desc=['한글 따라쓰기와 영어, 동화책 140권, 종이 인형극 12편, 초록불 탐험대와 모래 정원까지. 좋아하는 놀이를 고르며 나만의 배움을 발견해요.', 'Korean and English, 140 storybooks, Paper Theater, coloring, puzzles and 3D play modes. Follow your child’s curiosity into a world of playful learning.'],
          icon='app_icon.png', art='feature_graphic.png', store=PLAY),
     dict(slug='hangul-abc', color='mint', upcoming=False,
          store='https://play.google.com/store/apps/details?id=com.crayonsmile.somiganada&pcampaignid=web_share',
@@ -68,8 +69,10 @@ def launch_page_modified(path, previous):
     path = path.removeprefix('/en/')
     if not path.startswith('/'):
         path = '/' + path
+    if path in {'/', '/games/somi-kids-world/'}:
+        return KIDS_WORLD_UPDATE
     if path in {
-        '/', '/privacy/', '/games/hangul-abc/', '/games/somi-flashcards/',
+        '/privacy/', '/games/hangul-abc/', '/games/somi-flashcards/',
         '/games/somi-coloring/', '/games/hangul-abc/terms/', '/games/somi-flashcards/terms/',
     }:
         return LAUNCH_UPDATE
@@ -219,7 +222,7 @@ def refresh_legacy_metadata(en):
         if node['@type']=='WebPage':
             node['mainEntity']={'@id':app_id}
             node['about']={'@id':app_id}
-            node['dateModified']='2026-11-05'
+            node['dateModified']=KIDS_WORLD_UPDATE
             node['breadcrumb']={'@id':BASE+path+'#breadcrumb'}
     graph.append(breadcrumbs(path,name,en))
     schema['@graph']=graph
