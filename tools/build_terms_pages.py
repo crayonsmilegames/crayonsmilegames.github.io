@@ -69,7 +69,8 @@ def build():
         ET.SubElement(node, '{' + ns + '}lastmod').text = brand.launch_page_modified(path, EFFECTIVE)
     ET.indent(root, space='  ')
     brand.write('sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(root, encoding='unicode'))
-    print('Built 8 app-specific terms pages and linked all 20 public pages.')
+    pages_count = len(list(brand.ROOT.rglob('*.html')))
+    print(f'Built 8 app-specific terms pages and linked all {pages_count} public pages.')
 
 
 if __name__ == '__main__':

@@ -1,5 +1,6 @@
 from pathlib import Path
 from html.parser import HTMLParser
+from html import unescape
 from urllib.parse import urljoin, urlsplit, unquote
 from urllib.robotparser import RobotFileParser
 import json
@@ -7,22 +8,40 @@ import re
 import xml.etree.ElementTree as ET
 from privacy_content import EFFECTIVE, SECTIONS
 import terms_content
-from build_brand_pages import PRODUCTS, launch_page_modified
+from build_brand_pages import PRODUCTS, KIDS_WORLD_UPDATE, launch_page_modified
+from build_kids_world_content_pages import CONTENT_PAGES, content_url
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = 'https://crayonsmilegames.github.io/'
 PLAY = 'https://play.google.com/store/apps/details?id=com.crayonsmile.somikidsworld&pcampaignid=web_share'
 COLORING_PLAY = 'https://play.google.com/store/apps/details?id=com.crayonsmile.somicoloring&pcampaignid=web_share'
 
+CONTENT_SLUGS = {p['slug'] for p in CONTENT_PAGES}
 PRODUCT_STORE_URLS = {product['slug']: product['store'] for product in PRODUCTS if not product['upcoming']}
+AI_AND_SEARCH_BOTS = [
+    'Googlebot', 'Google-Extended', 'Bingbot', 'Yeti',
+    'OAI-SearchBot', 'ChatGPT-User',
+    'PerplexityBot', 'Perplexity-User',
+    'Claude-SearchBot', 'Claude-User', 'ClaudeBot',
+    'Applebot', 'DuckAssistBot',
+]
+
 
 class Document(HTMLParser):
     def __init__(self, source):
         super().__init__(convert_charrefs=True)
         self.tags = []
         self.feed(source)
+
     def handle_starttag(self, tag, attrs):
         self.tags.append((tag, dict(attrs)))
+
+
+def is_content_subpage(url):
+    path = urlsplit(url).path
+    match = re.match(r'^(?:/en)?/games/somi-kids-world/([^/]+)/$', path)
+    return bool(match and match.group(1) in CONTENT_SLUGS)
+
 
 pages = {}
 for path in ROOT.rglob('*.html'):
@@ -36,6 +55,8 @@ for path in ROOT.rglob('*.html'):
     pages[url] = (path, s, d)
     canonical = [a['href'] for t, a in d.tags if t == 'link' and a.get('rel') == 'canonical']
     assert canonical == [url], (path, canonical)
+    llms_links = [a['href'] for t, a in d.tags if t == 'link' and a.get('rel') == 'alternate' and a.get('type') == 'text/plain']
+    assert llms_links == [BASE + 'llms.txt'], (path, 'missing llms.txt alternate link', llms_links)
     assert sum(t == 'h1' for t, a in d.tags) == 1, path
     ids = [a['id'] for t, a in d.tags if 'id' in a]
     assert len(ids) == len(set(ids)), (path, 'duplicate IDs')
@@ -61,6 +82,8 @@ for path in ROOT.rglob('*.html'):
     assert metadata['og:url'] == url
     for key in ['og:image', 'twitter:image']:
         assert metadata[key].startswith(BASE)
+        img_target = ROOT / unquote(urlsplit(metadata[key]).path.lstrip('/'))
+        assert img_target.is_file(), (path, key, img_target)
     assert metadata['google-site-verification'] == 'YDlAggfaaH7thYKa-m15mn3zrxZNiwUIRVmhH_BvYEw'
     assert 'max-image-preview:large' in metadata['robots']
     assert 'noindex' not in metadata['robots'].lower()
@@ -69,7 +92,6 @@ for path in ROOT.rglob('*.html'):
     schema = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', s, re.S)[1])
     apps = {item['@id']: item for item in schema['@graph'] if item['@type'] == 'SoftwareApplication'}
     graph = {item['@type']: item for item in schema['@graph']}
-    from html import unescape
     assert {'Organization', 'WebSite'} <= set(graph), path
     assert graph['WebSite']['name'] == 'CrayonSmile'
     assert graph['WebSite']['alternateName'] == '\ud06c\ub808\uc6a9\uc2a4\ub9c8\uc77c'
@@ -81,14 +103,15 @@ for path in ROOT.rglob('*.html'):
         assert graph['WebPage']['mainEntity']['@id'] == app['@id'], path
         assert graph['WebPage']['about']['@id'] == app['@id'], path
         assert 'aggregateRating' not in app and 'review' not in app
-        assert (ROOT / app['image'].removeprefix(BASE)).is_file()
+        assert (ROOT / unquote(app['image'].removeprefix(BASE))).is_file()
         if app.get('installUrl'):
             assert app['installUrl'] in PRODUCT_STORE_URLS.values()
             assert app['offers']['url'] == app['installUrl']
             assert app['offers']['price'] == '0'
     if 'BreadcrumbList' in graph:
         trail = graph['BreadcrumbList']['itemListElement']
-        assert [item['position'] for item in trail] == [1, 2]
+        expected_positions = [1, 2, 3] if is_content_subpage(url) else [1, 2]
+        assert [item['position'] for item in trail] == expected_positions, (path, trail)
         assert trail[-1]['item'] == url
         assert graph['WebPage']['breadcrumb']['@id'] == graph['BreadcrumbList']['@id']
     if '/terms/' in url:
@@ -112,6 +135,21 @@ for path in ROOT.rglob('*.html'):
         assert {id_ for id_, _, _ in SECTIONS} <= set(ids)
         assert any(t == 'time' and a.get('datetime') == EFFECTIVE for t, a in d.tags)
         assert ('/en/privacy/' if '/en/' not in url else '/privacy/') in [a.get('href') for t, a in d.tags if t == 'a' and a.get('lang')]
+    elif is_content_subpage(url):
+        assert {'Organization', 'WebSite', 'WebPage', 'FAQPage', 'BreadcrumbList'} <= set(graph)
+        assert set(graph) <= {'Organization', 'WebSite', 'WebPage', 'FAQPage', 'BreadcrumbList', 'ItemList'}
+        assert graph['WebPage']['about']['@id'] == BASE + 'games/somi-kids-world/#app'
+        assert graph['WebPage']['dateModified'] == KIDS_WORLD_UPDATE
+        assert 'somi-coloring' not in s, (path, 'separate coloring app promotion')
+        assert COLORING_PLAY not in unescape(s)
+        faqs = graph['FAQPage']['mainEntity']
+        assert len(faqs) >= 3, (path, len(faqs))
+        for item in faqs:
+            id_ = item['@id'].split('#')[1]
+            detail = re.search(r'<details id="' + re.escape(id_) + r'">(.*?)</details>', s, re.S)[1]
+            q = unescape(re.search(r'<summary>(.*?)</summary>', detail, re.S)[1])
+            a = unescape(re.search(r'<p>(.*?)</p>', detail, re.S)[1])
+            assert q == item['name'] and a == item['acceptedAnswer']['text'], (path, id_)
     elif '/games/somi-kids-world/' in url:
         assert set(graph) == {'SoftwareApplication', 'Organization', 'WebPage', 'WebSite', 'FAQPage', 'BreadcrumbList'}
         assert set(apps) == {BASE + 'games/somi-kids-world/#app'}
@@ -158,7 +196,10 @@ for path in ROOT.rglob('*.html'):
     assert sum(t == 'main' for t, a in d.tags) == 1
     print('PASS', path.relative_to(ROOT), 'metadata, links, encoding, schema/content parity')
 
+expected_total = 44
+assert len(pages) == expected_total, (len(pages), expected_total)
 assert len([url for url in pages if '/terms/' in url]) == 8
+assert len([url for url in pages if is_content_subpage(url)]) == 24
 for url, (path, s, d) in pages.items():
     alts = {a['hreflang']: a['href'] for t, a in d.tags if t == 'link' and 'hreflang' in a}
     for alternate in alts.values():
@@ -169,10 +210,24 @@ urls = ET.parse(ROOT / 'sitemap.xml').findall('{*}url')
 assert {u.find('{*}loc').text for u in urls} == set(pages)
 robot = RobotFileParser()
 robot.parse((ROOT / 'robots.txt').read_text(encoding='utf-8').splitlines())
-for agent in ['Googlebot', 'Bingbot', 'Yeti', 'OAI-SearchBot', 'PerplexityBot']:
-    assert all(robot.can_fetch(agent, url) for url in pages), agent
+all_crawl_targets = list(pages) + [BASE + 'llms.txt', BASE + 'llms-full.txt']
+for agent in AI_AND_SEARCH_BOTS:
+    assert all(robot.can_fetch(agent, target) for target in all_crawl_targets), agent
 assert robot.site_maps() == [BASE + 'sitemap.xml']
-print('PASS reciprocal hreflang, sitemap coverage and search/AI crawler access')
+print('PASS reciprocal hreflang, sitemap coverage (44 URLs) and search/AI crawler access')
+
+# Validate llms.txt and llms-full.txt for AI search engines.
+for fname in ('llms.txt', 'llms-full.txt'):
+    raw = (ROOT / fname).read_bytes()
+    assert not raw.startswith(b'\xef\xbb\xbf'), fname
+    assert b'\n' not in raw.replace(b'\r\n', b''), fname
+    txt = raw.decode('utf-8')
+    assert '\ufffd' not in txt and '???' not in txt, fname
+    for p in CONTENT_PAGES:
+        for en in (False, True):
+            full_u = BASE.rstrip('/') + content_url(p['slug'], en)
+            assert full_u in txt, (fname, 'missing URL', full_u)
+print('PASS llms.txt and llms-full.txt encoding and complete content URL coverage')
 
 titles = [re.search(r'<title>(.*?)</title>', s, re.S)[1] for _, s, _ in pages.values()]
 descriptions = [next(a['content'] for t, a in d.tags if t == 'meta' and a.get('name') == 'description') for _, _, d in pages.values()]
@@ -192,4 +247,4 @@ while pending:
         if target in pages and target not in reachable:
             pending.append(target)
 assert reachable == set(pages), ('Pages unreachable through ordinary links', set(pages) - reachable)
-print('PASS unique titles/descriptions and crawlable links to all pages')
+print(f'PASS unique titles/descriptions and crawlable links to all {len(pages)} pages')

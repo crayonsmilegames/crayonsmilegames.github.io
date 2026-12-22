@@ -10,7 +10,13 @@ from urllib.robotparser import RobotFileParser
 import xml.etree.ElementTree as ET
 from build_brand_pages import ROOT, BASE
 
-BOTS = ['Googlebot', 'Bingbot', 'Yeti', 'OAI-SearchBot', 'PerplexityBot']
+BOTS = [
+    'Googlebot', 'Google-Extended', 'Bingbot', 'Yeti',
+    'OAI-SearchBot', 'ChatGPT-User',
+    'PerplexityBot', 'Perplexity-User',
+    'Claude-SearchBot', 'Claude-User', 'ClaudeBot',
+    'Applebot', 'DuckAssistBot',
+]
 
 def fetch(address, agent='CrayonSmile-Website-Audit'):
     request = Request(address, headers={'User-Agent':agent, 'Cache-Control':'no-cache'})
@@ -46,6 +52,24 @@ def check_agent(agent, robot):
     except Exception as error:
         return {'agent':agent,'ok':False,'error':str(error)}
 
+def check_text_file(filename):
+    address = BASE + '/' + filename
+    try:
+        status, headers, body = fetch(address)
+        expected = (ROOT / filename).read_bytes().replace(b'\r\n', b'\n')
+        content = body.replace(b'\r\n', b'\n')
+        result = {
+            'url': address,
+            'status': status,
+            'no_header_noindex': 'noindex' not in headers.get('X-Robots-Tag', '').lower(),
+            'matches_local_source': hashlib.sha256(content).digest() == hashlib.sha256(expected).digest(),
+        }
+        result['ok'] = status == 200 and result['no_header_noindex'] and result['matches_local_source']
+        return result
+    except Exception as error:
+        return {'url': address, 'ok': False, 'error': str(error)}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, help='Optional JSON evidence file outside the public site.')
@@ -59,16 +83,17 @@ def main():
     with ThreadPoolExecutor(max_workers=6) as pool:
         pages = list(pool.map(check_page, sorted(expected)))
         agents = list(pool.map(lambda name:check_agent(name, robot), BOTS))
+        llms = list(pool.map(check_text_file, ['llms.txt', 'llms-full.txt']))
     site_map_ok = sitemap_status == 200 and actual == expected
     robots_ok = robot_status == 200 and robot.site_maps() == [BASE+'/sitemap.xml']
-    result = {'ok':site_map_ok and robots_ok and all(r['ok'] for r in pages+agents),
-              'sitemap_ok':site_map_ok,'robots_ok':robots_ok,'pages':pages,'agents':agents,
+    result = {'ok':site_map_ok and robots_ok and all(r['ok'] for r in pages+agents+llms),
+              'sitemap_ok':site_map_ok,'robots_ok':robots_ok,'pages':pages,'agents':agents,'llms':llms,
               'limitations':'HTTP and robots checks simulate user-agent headers. They do not verify actual crawler IPs, Search Console/Naver account state, index inclusion, rankings or AI citations.'}
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(result, indent=2), encoding='utf-8')
-    print(json.dumps({'ok':result['ok'],'pages_checked':len(pages),'agents_checked':len(agents),
-                      'failures':[r for r in pages+agents if not r['ok']]}))
+    print(json.dumps({'ok':result['ok'],'pages_checked':len(pages),'agents_checked':len(agents),'llms_checked':len(llms),
+                      'failures':[r for r in pages+agents+llms if not r['ok']]}))
     if not result['ok']:
         raise SystemExit(1)
 

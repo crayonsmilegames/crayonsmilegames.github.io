@@ -1,9 +1,50 @@
-# Public pages are available to search engines and AI search crawlers.
+# Public pages and AI search summaries are available to search engines and AI search crawlers.
 User-agent: *
 Allow: /
 
-# ChatGPT search discovery (independent of model-training controls).
+# Google search & Gemini grounding
+User-agent: Googlebot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+# Microsoft Bing & Naver
+User-agent: Bingbot
+Allow: /
+
+User-agent: Yeti
+Allow: /
+
+# OpenAI search & browsing
 User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+# Perplexity search & browsing
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Perplexity-User
+Allow: /
+
+# Anthropic Claude search & browsing
+User-agent: Claude-SearchBot
+Allow: /
+
+User-agent: Claude-User
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+# Apple & DuckDuckGo AI search
+User-agent: Applebot
+Allow: /
+
+User-agent: DuckAssistBot
 Allow: /
 
 Sitemap: https://crayonsmilegames.github.io/sitemap.xml

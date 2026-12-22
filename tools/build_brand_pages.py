@@ -11,12 +11,12 @@ BASE = 'https://crayonsmilegames.github.io'
 EMAIL = 'crayonsmile.games@gmail.com'
 PLAY = 'https://play.google.com/store/apps/details?id=com.crayonsmile.somikidsworld&pcampaignid=web_share'
 LAUNCH_UPDATE = '2026-11-18'
-KIDS_WORLD_UPDATE = '2026-12-18'
+KIDS_WORLD_UPDATE = '2026-12-23'
 PRODUCTS = [
     dict(slug='somi-kids-world', color='peach', upcoming=False,
          name=['소미 키즈월드', 'Somi Kids World'], category=['이야기와 놀이', 'Stories & play'],
          headline=['호기심이 자라는, 우리 아이 첫 놀이터.', 'A little world of big discoveries.'],
-         desc=['한글 따라쓰기와 영어, 동화책 140권, 종이 인형극 12편, 초록불 탐험대와 모래 정원까지. 좋아하는 놀이를 고르며 나만의 배움을 발견해요.', 'Korean and English, 140 storybooks, Paper Theater, coloring, puzzles and 3D play modes. Follow your child’s curiosity into a world of playful learning.'],
+         desc=['한글 따라쓰기와 영어, 동화책 140권, 종이 인형극 12편, 초록불 탐험대, 모래 정원, 구슬놀이, 직소 퍼즐 101종, 동요 79곡과 가족 영상까지 한곳에 담았어요.', 'Korean and English, 140 storybooks, 12 Paper Theater shows, 3D Green Light Explorers, Sand Garden, Marble Maze, 101 jigsaw puzzles, 79 songs, and family videos in one ad-free app.'],
          icon='app_icon.png', art='feature_graphic.png', store=PLAY),
     dict(slug='hangul-abc', color='mint', upcoming=False,
          store='https://play.google.com/store/apps/details?id=com.crayonsmile.somiganada&pcampaignid=web_share',
@@ -71,6 +71,8 @@ def launch_page_modified(path, previous):
         path = '/' + path
     if path in {'/', '/games/somi-kids-world/'}:
         return KIDS_WORLD_UPDATE
+    if path.startswith('/games/somi-kids-world/') and not path.endswith('/terms/'):
+        return KIDS_WORLD_UPDATE
     if path in {
         '/privacy/', '/games/hangul-abc/', '/games/somi-flashcards/',
         '/games/somi-coloring/', '/games/hangul-abc/terms/', '/games/somi-flashcards/terms/',
@@ -117,7 +119,7 @@ def head(title, desc, path, en, art, graph):
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="google-site-verification" content="YDlAggfaaH7thYKa-m15mn3zrxZNiwUIRVmhH_BvYEw">
 <meta name="naver-site-verification" content="67e1dfaeec915db0f5aa036575c893d1eab5b3f1">
-<link rel="canonical" href="{canonical}"><link rel="alternate" hreflang="ko" href="{BASE}{ko_path}"><link rel="alternate" hreflang="en" href="{BASE}/en{ko_path}"><link rel="alternate" hreflang="x-default" href="{BASE}{ko_path}">
+<link rel="canonical" href="{canonical}"><link rel="alternate" hreflang="ko" href="{BASE}{ko_path}"><link rel="alternate" hreflang="en" href="{BASE}/en{ko_path}"><link rel="alternate" hreflang="x-default" href="{BASE}{ko_path}"><link rel="alternate" type="text/plain" title="LLMs Guide" href="{BASE}/llms.txt">
 <meta property="og:type" content="website"><meta property="og:site_name" content="CrayonSmile"><meta property="og:title" content="{escape(title, quote=True)}"><meta property="og:description" content="{escape(desc, quote=True)}"><meta property="og:url" content="{canonical}"><meta property="og:locale" content="{'en_US' if en else 'ko_KR'}"><meta property="og:image" content="{BASE}/assets/{art}"><meta property="og:image:alt" content="{escape(title, quote=True)}">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{escape(title, quote=True)}"><meta name="twitter:description" content="{escape(desc, quote=True)}"><meta name="twitter:image" content="{BASE}/assets/{art}">
 <link rel="icon" type="image/png" href="/assets/crayonsmile-logo-transparent.png"><link rel="stylesheet" href="/assets/brand.css"><script src="/assets/brand.js" defer></script>
@@ -206,28 +208,57 @@ def privacy(en):
     write(path.lstrip('/')+'index.html',s+'</main>'+footer(en)+'</body></html>')
 
 def refresh_legacy_metadata(en):
+    import build_kids_world_content_pages as kw
     path=url('somi-kids-world',en)
     file=ROOT/path.lstrip('/')/'index.html'
     s=file.read_text(encoding='utf-8')
+    hub_desc = (
+        'Somi Kids World is an ad-free Android learning app for children: Korean (Hangul), English, 140 storybooks, 12 Paper Theater shows, 3D Green Light Explorers, 3D Sand Garden, Marble Maze, 101 jigsaw puzzles, 79 songs, Music Class, 14 Playground mini-games, coloring, and 6 family videos.'
+        if en else
+        '소미 키즈월드는 CrayonSmile의 광고 없는 Android 어린이 학습 앱입니다. 한글 따라쓰기, 영어, 동화책 140권, 종이 인형극 12편, 무료 3D 초록불 탐험대와 모래 정원, 빙글빙글 구슬길(구슬놀이), 직소 퍼즐 101종, 동요 79곡·음악 교실, 놀이동산 14종, 색칠 놀이, 소미네 가족 영상 6편을 담았습니다.'
+    )
+    llms_link = f'<link rel="alternate" type="text/plain" title="LLMs Guide" href="{BASE}/llms.txt">'
+    if 'rel="alternate" type="text/plain"' not in s:
+        s = s.replace('</head>', '  ' + llms_link + '\r\n</head>', 1)
+    s = re.sub(r'(<meta name="description" content=")[^"]*(">)', lambda m: m[1] + escape(hub_desc, quote=True) + m[2], s, count=1)
+    s = re.sub(r'(<meta property="og:description" content=")[^"]*(">)', lambda m: m[1] + escape(hub_desc, quote=True) + m[2], s, count=1)
+    s = re.sub(r'(<meta name="twitter:description" content=")[^"]*(">)', lambda m: m[1] + escape(hub_desc, quote=True) + m[2], s, count=1)
     match=re.search(r'<script type="application/ld\+json">(.*?)</script>',s,re.S)
     schema=json.loads(match[1])
     graph=[node for node in schema['@graph'] if node['@type']!='BreadcrumbList']
     app_id=BASE+url('somi-kids-world')+'#app'
     name=PRODUCTS[0]['name'][en]
+    features_list = [p['name'][en] + ' (' + p['short'][en] + ')' for p in kw.CONTENT_PAGES]
     for node in graph:
         if node['@type']=='WebSite':
             node.update(SITE)
         if node['@type']=='SoftwareApplication':
             node['@id']=app_id
+            node['description']=hub_desc
+            node['featureList']=features_list
+            node['audience']={'@type':'PeopleAudience','suggestedMinAge':3,'suggestedMaxAge':9}
         if node['@type']=='WebPage':
             node['mainEntity']={'@id':app_id}
             node['about']={'@id':app_id}
+            node['description']=hub_desc
             node['dateModified']=KIDS_WORLD_UPDATE
             node['breadcrumb']={'@id':BASE+path+'#breadcrumb'}
     graph.append(breadcrumbs(path,name,en))
     schema['@graph']=graph
     s=s[:match.start(1)]+'\n'+json.dumps(schema,ensure_ascii=False,indent=2)+'\n'+s[match.end(1):]
     s=re.sub(r'(<meta property="og:site_name" content=")[^"]*(">)', r'\g<1>CrayonSmile\2', s)
+    # Refresh the guide-reviewed date stamp inside the page body.
+    s=re.sub(r'<time datetime="\d{4}-\d{2}-\d{2}">\d{4}-\d{2}-\d{2}</time>', f'<time datetime="{KIDS_WORLD_UPDATE}">{KIDS_WORLD_UPDATE}</time>', s)
+    # Insert or refresh the 12-page content directory section idempotently.
+    dir_start = '<!-- ===== ALL CONTENT DIRECTORY ===== -->'
+    dir_end = '<!-- ===== /ALL CONTENT DIRECTORY ===== -->'
+    dir_block = kw.build_directory_card_html(en).strip() + '\n' + dir_end
+    if dir_start in s and dir_end in s:
+        s = re.sub(re.escape(dir_start) + r'.*?' + re.escape(dir_end), dir_block, s, flags=re.S)
+    elif en:
+        s = s.replace('<!-- Trust -->', dir_block + '\n\n    <!-- Trust -->', 1)
+    else:
+        s = s.replace('<!-- ===== SCREENSHOT GALLERY ===== -->', dir_block + '\n\n\n<!-- ===== SCREENSHOT GALLERY ===== -->', 1)
     # The app logo returns to the app page; the studio-return link opens the hub.
     s=re.sub(r'(<a class="nav-brand" href=")[^"]*(")', lambda m: m[1]+path+m[2], s)
     def dimensions(m):
@@ -248,8 +279,10 @@ def main():
         for p in PRODUCTS:
             if p['slug'] != 'somi-kids-world': product(p,en)
         privacy(en)
+    from build_kids_world_content_pages import build as build_content_pages
+    build_content_pages()
     from build_terms_pages import build
     build()
-    print('Built 2 brand homepages, 6 product pages and 2 privacy pages.')
+    print('Built 2 brand homepages, 6 product pages, 2 privacy pages, 24 content pages, 8 terms pages, llms.txt and llms-full.txt.')
 
 if __name__=='__main__': main()

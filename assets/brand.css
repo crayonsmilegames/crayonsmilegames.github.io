@@ -15,3 +15,31 @@
 .coloring-gallery figcaption{text-align:left;font-size:14px}
 .coloring-gallery figcaption strong{display:block;font-size:17px}
 .coloring-gallery figcaption p{margin-top:4px;color:var(--muted);font-weight:400;line-height:1.65}
+
+/* Content guide sub-pages for Somi Kids World */
+.breadcrumb-nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:24px;font-size:12px;font-weight:700;color:var(--teal)}
+.breadcrumb-nav a:hover{color:var(--coral);text-decoration:underline;text-underline-offset:3px}
+.breadcrumb-nav [aria-current="page"]{color:var(--muted)}
+.answer-lead{max-width:600px;font-size:15px!important;line-height:1.95!important;color:var(--ink)!important}
+.cta-row{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
+.cta-row .button{margin-top:0}
+.activity-catalog{padding-block:58px;background:#f7f2e8;border-top:1px solid var(--line)}
+.catalog-grid{list-style:none;padding:0;margin:22px 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.catalog-item{background:#fffefa;border:1px solid var(--line);border-radius:12px;padding:15px 17px;display:flex;flex-direction:column;gap:6px}
+.catalog-item a{display:flex;flex-direction:column;gap:6px;height:100%}
+.catalog-item a:hover strong{color:var(--coral)}
+.catalog-badge{display:inline-flex;align-self:flex-start;padding:2px 9px;border-radius:99px;font-size:11px;font-weight:800;color:var(--teal);background:var(--mint);border:1px solid #c3d6be}
+.catalog-item strong{font-size:15px;line-height:1.45;color:var(--ink)}
+.faq-block{padding-block:62px;border-bottom:1px solid var(--line)}
+.faq-block h2{margin-bottom:22px}
+.faq-list{display:grid;gap:12px;max-width:860px}
+.faq-list details{background:#fffefa;border:1px solid var(--line);border-radius:12px;padding:18px 22px}
+.faq-list summary{cursor:pointer;font-weight:800;font-size:15px;line-height:1.6;color:var(--ink)}
+.faq-list summary:focus-visible{outline:3px solid var(--teal);outline-offset:4px;border-radius:4px}
+.faq-list details p{margin-top:12px;font-size:14px;line-height:1.9;color:#4d493f}
+.guide-updated{font-size:12px;color:var(--muted);margin-top:18px}
+.content-links-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.directory-icon{font-size:24px;line-height:1;width:44px;height:44px;border-radius:12px;background:var(--cream);border:1px solid var(--line);display:inline-flex;align-items:center;justify-content:center;flex:0 0 44px}
+.hub-return{margin-top:24px}
+@media(max-width:960px){.catalog-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.catalog-grid,.content-links-grid{grid-template-columns:1fr}.cta-row .button{width:100%}.faq-block{padding-block:42px}}
